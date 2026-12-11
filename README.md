@@ -33,6 +33,10 @@ flowchart LR
 
 Reconciliation is manually advanced and writes a local resource model. Kubernetes, Terraform, and physical infrastructure remain outside the sandbox.
 
+## How it works
+
+Each reconciliation call advances a deployment through namespace creation, GPU quota, network policy, and readiness. The API records each completed step in SQLite. If the final health check fails, the deployment stays at the network policy stage so you can clear the failure and retry. A retry after readiness leaves the existing resources in place.
+
 ## Test and benchmark
 
 ```sh
