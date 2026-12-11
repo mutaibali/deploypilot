@@ -1,0 +1,15 @@
+{
+  "workload": "Queue a deployment and reconcile through four stages (five HTTP requests per iteration)",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "transport": "memory",
+  "python": "3.14.3",
+  "workers": 8,
+  "iterations": 500,
+  "warmup_iterations": 10,
+  "iterations_per_second": 741.2,
+  "p50_ms": 2.193,
+  "p95_ms": 27.354,
+  "statuses": {
+    "200": 500
+  }
+}

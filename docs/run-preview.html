@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeployPilot</title><style>
+:root {color-scheme:dark;--accent:#98acff;--bg:#0c1016;--panel:#141b25;--line:#273241;--muted:#a4b3c6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f3f7fc;font:15px system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:20px max(24px,calc((100% - 1250px)/2));display:flex;justify-content:space-between;gap:16px}
+header span{color:var(--accent);font:13px ui-monospace,monospace}
+main{max-width:1298px;margin:auto;padding:32px 24px}h1{font-size:43px;letter-spacing:-.045em;margin:4px 0}
+p{color:var(--muted);margin:8px 0 26px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.metric,article,form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.metric strong{display:block;font:28px ui-monospace,monospace;color:var(--accent);margin-top:9px}
+.metric span, label{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:2.5fr 1fr;gap:18px}article,form{margin-bottom:14px}article{overflow:auto}
+h2{font-size:16px;margin:0 0 12px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12px}td,th{padding:10px 8px;border-top:1px solid var(--line)}td:first-child{font-family:ui-monospace,monospace}
+label{display:block;margin:9px 0}input,select,button{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;padding:8px;font:inherit}
+button{background:var(--accent);color:#12171e;font-weight:700;cursor:pointer;margin-top:12px}
+#feedback{color:var(--accent);min-height:22px;margin:0 0 10px;overflow-wrap:anywhere}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#metrics{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><header><strong>RELEASE OPERATIONS</strong><span>● Local run · captured state</span></header>
+<main><h1>DeployPilot</h1><p>Queue GPU deployments and follow reconciliation through readiness.</p><div id="metrics"></div>
+<div class="grid"><section id="tables"></section><aside><div id="feedback" role="status"></div><form inert data-action="deploy"><h2>Queue deployment</h2><label>Deployment<input required name="name" type="text" value=""></label><label>GPU quota<input required name="gpus" type="number" value="4"></label><label>Compute<select name="profile"><option>Virtual machine</option><option>Bare metal</option></select></label><button type="submit">Queue deployment</button></form><form inert data-action="reconcile"><h2>Advance reconciliation</h2><label>Deployment<input required name="name" type="text" value="vision-training"></label><button type="submit">Advance reconciliation</button></form><form inert data-action="health"><h2>Set simulated health</h2><label>Deployment<input required name="name" type="text" value="vision-training"></label><label>Health blocked<select name="blocked"><option>no</option><option>yes</option></select></label><button type="submit">Set simulated health</button></form></aside></div>
+</main><script>
+function element(tag, text, parent) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+const metrics = document.querySelector('#metrics');
+const tables = document.querySelector('#tables');
+const feedback = document.querySelector('#feedback');
+async function refresh() {
+  const response = await Promise.resolve({ok:true,json:()=>Promise.resolve({"metrics": [["Deployments", 3], ["Ready", 1], ["In progress", 2], ["Requested GPUs", 26]], "tables": [{"title": "Deployment queue", "headers": ["Deployment", "Compute", "GPUs", "Last completed step", "Health"], "rows": [["inference-west", "Virtual machine", 8, "Ready", "Clear"], ["nightly-embeddings", "Virtual machine", 2, "Queued", "Clear"], ["vision-training", "Bare metal", 16, "Network policy", "Blocked"]]}, {"title": "Reconciliation events", "headers": ["UTC", "Deployment", "Event"], "rows": [["2026-12-11 12:49:48", "vision-training", "Health check failed"], ["2026-12-11 12:49:48", "vision-training", "Network policy"], ["2026-12-11 12:49:48", "vision-training", "GPU quota"], ["2026-12-11 12:49:48", "vision-training", "Namespace"], ["2026-12-11 12:49:48", "inference-west", "Ready"], ["2026-12-11 12:49:48", "inference-west", "Network policy"], ["2026-12-11 12:49:48", "inference-west", "GPU quota"], ["2026-12-11 12:49:48", "inference-west", "Namespace"]]}]})});
+  if (!response.ok) throw new Error('Could not load dashboard');
+  const state = await response.json();
+  metrics.replaceChildren();
+  tables.replaceChildren();
+  for (const [label, value] of state.metrics) {
+    const tile = element('div', '', metrics);
+    tile.className = 'metric';
+    element('span', label, tile);
+    element('strong', value, tile);
+  }
+  for (const {title, headers, rows} of state.tables) {
+    const section = element('article', '', tables);
+    element('h2', title, section);
+    const table = element('table', '', section);
+    const header = table.createTHead().insertRow();
+    for (const label of headers) element('th', label, header).scope = 'col';
+    const body = table.createTBody();
+    for (const row of rows) {
+      const line = body.insertRow();
+      for (const value of row) element('td', value, line);
+    }
+  }
+}
+for (const form of document.forms) form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const body = Object.fromEntries(new FormData(form));
+    body.action = form.dataset.action;
+    const response = await fetch('/api/action', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const result = await response.json();
+    feedback.textContent = result.message || result.error;
+    await refresh();
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+feedback.textContent = "Health check failed. Clear the failure and reconcile again."; refresh().catch(error => {feedback.textContent = error.message});
+</script></body></html>
