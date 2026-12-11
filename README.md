@@ -18,6 +18,10 @@ python3 app.py --port 8080
 
 Open [localhost:8080](http://127.0.0.1:8080). Use `--db path/to/demo.sqlite3` to run with a separate database.
 
+## Data sources
+
+The demo uses synthetic deployment records seeded into SQLite on first run. The sample deployments and reconciliation stages are defined in [`core.py`](core.py). Resource and event records are generated as reconciliation advances. No external datasets are required.
+
 ## Architecture
 
 ```mermaid
