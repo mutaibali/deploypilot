@@ -6,6 +6,8 @@ Try advancing `vision-training` once to create its network policy. Set simulated
 
 Open [the captured dashboard](docs/run-preview.html) locally to view the dashboard with state recorded from an executed demo workflow. The preview is read-only.
 
+![Live dashboard after a demo action](docs/dashboard.png)
+
 ## Run locally
 
 Use Python 3.10 or newer. The dashboard uses HTML, CSS, and JavaScript. Python and SQLite handle the API and persistence. A fresh database loads sample data automatically.
